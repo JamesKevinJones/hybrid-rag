@@ -8,8 +8,9 @@ _Updated 2026-12-05. See 'Where to pick up' at the end._
 + `container.build_frontier()`, decision 35. 450 passed, 1 skipped on origin/main (9 of them new), ruff clean. mypy
 reports one PRE-EXISTING error: `anthropic` is not installed by `uv sync --extra dev`
 (opus_client.py line 114, unchanged). Next: `uv sync --extra dev --extra cloud` and
-re-run mypy; one live Level 2 call via `HYBRID_RAG_OPENAI_COMPAT__*`; re-capture web
-fixtures only if a recorded run should show the new transport (rule 16).
+re-run mypy. Live-tested with Ollama gemma3:4b via env + `build_frontier()` (1.4 s), and
+a dead port degrades to `OpusUnavailable`. Re-capture web fixtures only if a recorded run
+should show the new transport (rule 16). Then `/security-review` and a PR.
 
 Modules 1 through 6 are built, calibrated against external data, and running.
 433 tests, ruff clean, mypy strict clean, tree clean.
