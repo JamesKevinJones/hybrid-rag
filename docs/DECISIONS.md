@@ -1034,3 +1034,27 @@ every POST parses through it, and it refuses anything that is not
 `application/json` - the check that forces the CORS preflight the origin
 allowlist then rejects. A test asserts all three new routes still return 415 to
 a `text/plain` body carrying a foreign `Origin`.
+
+## 35. Level 2 is a port with two transports, chosen by config
+
+The `FrontierClient` Protocol existed from the start, but `AnthropicOpusClient`
+was its only implementation, so a price change, a quota cut or lost access to
+one vendor would have removed Level 2 entirely.
+
+`OpenAICompatibleFrontierClient` sits beside it in `opus_client.py`: plain
+`httpx` (already a core dependency) against `{base_url}/chat/completions`, the
+wire format OpenAI, Gemini, Groq, OpenRouter, Z.ai and Anthropic's own compat
+layer all accept. It honours the same contract: `available` needs no request,
+and every failure, HTTP status or transport error, arrives as `OpusUnavailable`,
+so rule 2's local fail-safe is unchanged.
+
+`container.build_frontier()` is the only place the choice is made: an
+OpenAI-compatible `base_url` wins, else the native Anthropic client, else the
+null object. Config lives in `OpenAICompatSettings` under the repo's own
+`HYBRID_RAG_OPENAI_COMPAT__` prefix rather than generic `LLM_*` names, because
+nothing outside `config.py` reads the environment.
+
+Why not LiteLLM: a dependency in the request path of the only module that can
+spend money, to do what fifty lines of `httpx` already do.
+
+Tests: `tests/unit/test_openai_compat_client.py`, over `httpx.MockTransport`.

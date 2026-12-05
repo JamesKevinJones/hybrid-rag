@@ -324,6 +324,23 @@ class AnthropicSettings(BaseModel):
     request_timeout_s: float = 600.0
 
 
+class OpenAICompatSettings(BaseModel):
+    """Level 2 on any OpenAI-compatible endpoint instead of Anthropic.
+
+    Set `base_url` (env `HYBRID_RAG_OPENAI_COMPAT__BASE_URL`) to OpenAI, Gemini's
+    `/v1beta/openai/`, Groq, OpenRouter, Z.ai, or Anthropic's own compat layer.
+    Unset, Level 2 stays on the native Anthropic client. A key is optional so a
+    self-hosted endpoint works too.
+    """
+
+    base_url: str | None = None
+    api_key: SecretStr | None = None
+    model: str = ""
+    max_output_tokens: int = 8192
+    temperature: float = 0.0
+    request_timeout_s: float = 600.0
+
+
 class DistillSettings(BaseModel):
     """Where Level 2 completions are harvested to."""
 
@@ -436,6 +453,7 @@ class Settings(BaseSettings):
     budget: BudgetSettings = Field(default_factory=BudgetSettings)
     audit: AuditSettings = Field(default_factory=AuditSettings)
     anthropic: AnthropicSettings = Field(default_factory=AnthropicSettings)
+    openai_compat: OpenAICompatSettings = Field(default_factory=OpenAICompatSettings)
     distill: DistillSettings = Field(default_factory=DistillSettings)
     eval: EvalSettings = Field(default_factory=EvalSettings)
     promotion: PromotionSettings = Field(default_factory=PromotionSettings)

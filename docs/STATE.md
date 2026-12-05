@@ -1,8 +1,15 @@
 # State
 
-_Updated 2026-09-06. See 'Where to pick up' at the end._
+_Updated 2026-12-05. See 'Where to pick up' at the end._
 
 ## Where we stopped
+
+**2026-12-05, Level 2 is provider-agnostic (uncommitted).** `OpenAICompatibleFrontierClient`
++ `container.build_frontier()`, decision 35. 450 passed, 1 skipped on origin/main (9 of them new), ruff clean. mypy
+reports one PRE-EXISTING error: `anthropic` is not installed by `uv sync --extra dev`
+(opus_client.py line 114, unchanged). Next: `uv sync --extra dev --extra cloud` and
+re-run mypy; one live Level 2 call via `HYBRID_RAG_OPENAI_COMPAT__*`; re-capture web
+fixtures only if a recorded run should show the new transport (rule 16).
 
 Modules 1 through 6 are built, calibrated against external data, and running.
 433 tests, ruff clean, mypy strict clean, tree clean.
