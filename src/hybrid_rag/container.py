@@ -30,6 +30,7 @@ from hybrid_rag.llm.ollama_client import OllamaClient
 from hybrid_rag.llm.opus_client import (
     AnthropicOpusClient,
     FrontierClient,
+    OpenAICompatibleFrontierClient,
     UnavailableFrontierClient,
 )
 from hybrid_rag.rag.local_rag import (
@@ -194,6 +195,23 @@ def _build_reranker(settings: Settings) -> Reranker:
         return NullReranker()
 
 
+def build_frontier(settings: Settings) -> FrontierClient:
+    """Pick the Level 2 transport. Provider is config, not code.
+
+    An OpenAI-compatible base_url wins; otherwise the native Anthropic client;
+    with neither, the null object. The null object rather than None: the
+    degradation path is then the same code in development as in production,
+    instead of a branch that only runs when something is misconfigured.
+    """
+    compat = OpenAICompatibleFrontierClient(settings.openai_compat)
+    if compat.available:
+        return compat
+    live = AnthropicOpusClient(settings.anthropic)
+    if live.available:
+        return live
+    return UnavailableFrontierClient("no Level 2 provider configured")
+
+
 def build_container(settings: Settings | None = None) -> Container:
     settings = settings or get_settings()
     settings.ensure_dirs()
@@ -238,13 +256,7 @@ def build_container(settings: Settings | None = None) -> Container:
         slm_model=settings.ollama.generator_model,
         slm_max_tokens=settings.ollama.router_max_tokens,
     )
-    # The null object rather than None: the degradation path is then the same
-    # code in development as in production, instead of a branch that only runs
-    # when something is misconfigured.
-    live = AnthropicOpusClient(settings.anthropic)
-    frontier: FrontierClient = (
-        live if live.available else UnavailableFrontierClient("no ANTHROPIC_API_KEY configured")
-    )
+    frontier = build_frontier(settings)
     formatter = DatasetFormatter()
     orchestrator = AgentOrchestrator(
         settings=settings,

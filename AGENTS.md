@@ -34,8 +34,11 @@ local model provably cannot do, and be able to prove afterwards which was which.
   all-minilm 0.03 = **4.1 GB** inside ~5.2 GB usable. The `code` profile
   (qwen2.5-coder:3b) totals 3.7 GB. Every generator profile must be ~3B Q4;
   a 7B breaks the envelope silently by spilling to shared system memory.
-- Level 2 is optional. `ANTHROPIC_API_KEY` in a gitignored `.env` enables it;
-  absent, the system is fully air-gapped and every escalation degrades.
+- Level 2 is optional and provider-agnostic. `ANTHROPIC_API_KEY` in a gitignored
+  `.env` enables the native Claude client; `HYBRID_RAG_OPENAI_COMPAT__BASE_URL`
+  (+ `__API_KEY`, `__MODEL`) points it at any OpenAI-compatible provider instead
+  and wins when set. `container.build_frontier()` picks. Neither set: fully
+  air-gapped, every escalation degrades. Decision 35.
 
 ## Layout
 
@@ -63,7 +66,7 @@ src/hybrid_rag/
     middleware.py    # Module 2c - GovernanceEnvelope, enforces invariant 1
   llm/
     ollama_client.py # Level 0 transport
-    opus_client.py   # Level 2 transport - the only file that can spend money
+    opus_client.py   # Level 2 transports (Anthropic, OpenAI-compatible) - the only file that can spend money
   mcp_servers/
     server.py        # Module 3 - FastMCP: search, budget, ledger tools
   distill/

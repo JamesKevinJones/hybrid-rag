@@ -23,7 +23,7 @@ from typing import Any, Protocol, runtime_checkable
 
 from pydantic import BaseModel
 
-from hybrid_rag.config import AnthropicSettings
+from hybrid_rag.config import AnthropicSettings, OpenAICompatSettings
 from hybrid_rag.governance.pii import PIIScrubber
 
 
@@ -175,6 +175,84 @@ class AnthropicOpusClient:
         tb: TracebackType | None,
     ) -> None:
         await self.aclose()
+
+
+class OpenAICompatibleFrontierClient:
+    """Level 2 over any OpenAI-compatible chat completions endpoint.
+
+    Same port, same failure contract as the Anthropic client: every failure is
+    `OpusUnavailable`, so the orchestrator degrades to local without knowing
+    which vendor is behind the port. Switching provider is a config change.
+    """
+
+    def __init__(self, settings: OpenAICompatSettings, *, client: Any | None = None) -> None:
+        self._s = settings
+        self._client = client
+        self._owns_client = client is None
+
+    @property
+    def available(self) -> bool:
+        return bool(self._s.base_url)
+
+    @property
+    def model(self) -> str:
+        return self._s.model
+
+    def _ensure_client(self) -> Any:
+        if self._client is not None:
+            return self._client
+        if not self._s.base_url:
+            raise OpusUnavailable(
+                "no OpenAI-compatible base_url; Level 2 is unreachable and the "
+                "request will be answered locally"
+            )
+        import httpx
+
+        self._client = httpx.AsyncClient(timeout=self._s.request_timeout_s)
+        return self._client
+
+    async def complete(
+        self, prompt: str, *, system: str | None = None, max_tokens: int | None = None
+    ) -> OpusCompletion:
+        client = self._ensure_client()
+        headers = {"Content-Type": "application/json"}
+        if self._s.api_key:  # self-hosted endpoints need no key
+            headers["Authorization"] = f"Bearer {self._s.api_key.get_secret_value()}"
+        messages = [{"role": "user", "content": prompt}]
+        if system:
+            messages.insert(0, {"role": "system", "content": system})
+        t0 = time.perf_counter()
+        try:
+            response = await client.post(
+                f"{(self._s.base_url or '').rstrip('/')}/chat/completions",
+                headers=headers,
+                json={
+                    "model": self._s.model,
+                    "max_tokens": max_tokens or self._s.max_output_tokens,
+                    "temperature": self._s.temperature,
+                    "messages": messages,
+                },
+            )
+            response.raise_for_status()
+            payload = response.json()
+            choice = payload["choices"][0]
+        except Exception as exc:
+            raise OpusUnavailable(f"Level 2 call failed: {_safe_error(exc)}") from exc
+        latency_ms = (time.perf_counter() - t0) * 1000.0
+
+        usage = payload.get("usage") or {}
+        return OpusCompletion(
+            text=(choice.get("message") or {}).get("content") or "",
+            model=str(payload.get("model") or self._s.model),
+            tokens_in=int(usage.get("prompt_tokens") or 0),
+            tokens_out=int(usage.get("completion_tokens") or 0),
+            latency_ms=latency_ms,
+            stop_reason=choice.get("finish_reason"),
+        )
+
+    async def aclose(self) -> None:
+        if self._owns_client and self._client is not None:
+            await self._client.aclose()
 
 
 class UnavailableFrontierClient:
